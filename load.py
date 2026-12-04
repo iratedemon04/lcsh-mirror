@@ -16,6 +16,8 @@ import sys
 
 import pymarc
 
+from harvest import field_heading, heading
+
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 DB = os.environ.get("LCSH_DB", os.path.join(DATA, "lcsh.db"))
 
@@ -26,14 +28,8 @@ CREATE VIRTUAL TABLE fts USING fts5(lccn UNINDEXED, heading, refs,
 """
 
 
-def heading(rec):
-    f = next((f for f in rec.get_fields() if f.tag.startswith("1")), None)
-    return "--".join(sf.value.strip() for sf in f.subfields if sf.code in "avxyz") if f else ""
-
-
 def refs(rec):
-    return " | ".join(" ".join(sf.value for sf in f.subfields if sf.code in "avxyz")
-                      for f in rec.get_fields() if f.tag[0] in "45" and not f.is_control_field())
+    return " | ".join(field_heading(f) for f in rec.get_fields() if f.tag[0] in "45" and not f.is_control_field())
 
 
 def connect(db):

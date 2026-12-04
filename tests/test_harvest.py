@@ -474,5 +474,44 @@ def make_release(data, date):
     c.close()
 
 
+class HeadingTests(unittest.TestCase):
+    """The heading column of the CSVs and the search index: names keep every part."""
+
+    def field(self, tag, *pairs):
+        return pymarc.Field(tag=tag, indicators=pymarc.Indicators("0", " "),
+                            subfields=[pymarc.Subfield(c, v) for c, v in pairs])
+
+    def heading(self, *fields):
+        rec = pymarc.Record()
+        for f in fields:
+            rec.add_field(f)
+        return harvest.heading(rec)
+
+    def test_topical(self):
+        self.assertEqual(self.heading(self.field("150", ("a", "Libel and slander"), ("z", "Mexico"))),
+                         "Libel and slander--Mexico")
+
+    def test_personal_name_keeps_title_and_dates(self):
+        f = self.field("100", ("a", "Alexander,"), ("c", "the Great,"), ("d", "356 B.C.-323 B.C."), ("v", "Art"))
+        self.assertEqual(self.heading(f), "Alexander, the Great, 356 B.C.-323 B.C.--Art")
+
+    def test_corporate_and_uniform_title(self):
+        self.assertEqual(self.heading(self.field("110", ("a", "France."), ("b", "Armée"), ("x", "Scottish regiments"))),
+                         "France. Armée--Scottish regiments")
+        self.assertEqual(self.heading(self.field("130", ("a", "Bible."), ("p", "New Testament."), ("l", "Greek"),
+                                                 ("x", "Versions"))),
+                         "Bible. New Testament. Greek--Versions")
+
+    def test_subdivision_record_and_control_subfields(self):
+        self.assertEqual(self.heading(self.field("180", ("x", "History"))), "History")
+        self.assertEqual(harvest.field_heading(self.field("550", ("w", "g"), ("a", "Law"), ("0", "http://x"))), "Law")
+
+    def test_heading_of_marcxml(self):
+        xml = (b'<datafield tag="100" ind1="0" ind2=" "><subfield code="a">Alexander,</subfield>'
+               b'<subfield code="c">the Great,</subfield><subfield code="d">356 B.C.-323 B.C.</subfield>'
+               b'<subfield code="v">Art &amp; design</subfield></datafield>')
+        self.assertEqual(harvest.heading_of(xml), "Alexander, the Great, 356 B.C.-323 B.C.--Art & design")
+
+
 if __name__ == "__main__":
     unittest.main()
