@@ -34,6 +34,7 @@ import datetime as dt
 import email.utils
 import gzip
 import hashlib
+import html
 import io
 import json
 import os
@@ -285,7 +286,10 @@ def is_marc(xml):
 
 def heading_of(xml):
     m = re.search(rb'tag="1\d\d"[^>]*>(.*?)</(?:marcxml:)?datafield>', xml, re.S)
-    return " ".join(x.decode("utf-8", "replace") for x in re.findall(rb'code="[avxyz]">([^<]*)<', m.group(1))) if m else ""
+    if not m:
+        return ""
+    pairs = re.findall(rb'code="(.)">([^<]*)<', m.group(1))
+    return html.unescape(heading_text((c.decode(), v.decode("utf-8", "replace")) for c, v in pairs))
 
 
 class Progress:
@@ -383,9 +387,27 @@ def lccn(rec):
     return (f.get("a") or "").strip() if f else ""
 
 
+def heading_text(pairs):
+    """A heading as people write it, from (code, value) subfield pairs: the parts of a name
+    or title joined by spaces, subdivisions ($v $x $y $z) by "--". Control subfields
+    ($0-$9, $w, $i) are left out.
+    $aAlexander, $cthe Great, $d356 B.C.-323 B.C. $vArt -> "Alexander, the Great, 356 B.C.-323 B.C.--Art"."""
+    out = ""
+    for code, value in pairs:
+        value = value.strip()
+        if not value or not code.isalpha() or code in "wi":
+            continue
+        out += (("--" if code in "vxyz" else " ") if out else "") + value
+    return out
+
+
+def field_heading(field):
+    return heading_text((sf.code, sf.value) for sf in field.subfields)
+
+
 def heading(rec):
     f = next((f for f in rec.get_fields() if f.tag.startswith("1")), None)
-    return "--".join(sf.value.strip() for sf in f.subfields if sf.code in "avxyz") if f else ""
+    return field_heading(f) if f else ""
 
 
 def previous_release(out, date):
