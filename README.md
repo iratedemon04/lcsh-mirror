@@ -14,9 +14,9 @@ Each release (`lcsh-YYYYMMDD.*`):
 
 | file | contents |
 |---|---|
-| `lcsh-YYYYMMDD.mrc` | every LCSH authority record, MARC 21 (UTF-8) |
+| `lcsh-YYYYMMDD.mrc` | every LCSH authority record, MARC 21 (UTF-8, leader/09 = `a`) |
 | `lcsh-YYYYMMDD.mrcxml` | the same records as MARCXML |
-| `manifest-YYYYMMDD.csv` | one row per record: LCCN, 005 (last changed at LC), heading |
+| `manifest-YYYYMMDD.csv` | one row per record: LCCN, 005 (last changed at LC), heading; UTF-8 with a BOM so Excel opens it correctly (all CSVs, since 20261211) |
 | `SHA256SUMS-YYYYMMDD` | checksums |
 
 Record content is exactly as LC serves it, including 005/008/040: same fields,

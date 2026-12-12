@@ -48,7 +48,7 @@ def sha256(path):
 
 
 def csv_rows(gz):
-    with gzip.open(gz, "rt", encoding="utf-8") as fh:
+    with gzip.open(gz, "rt", encoding="utf-8-sig") as fh:
         return sum(1 for _ in fh) - 1
 
 
@@ -86,7 +86,7 @@ def stage(release, out):
         files.append({"name": os.path.basename(gz), "size": os.path.getsize(gz), "sha256": sha256(gz)})
     # (labels and change counts are added from releases.json below)
 
-    with open(os.path.join(release, f"manifest-{d}.csv"), encoding="utf-8") as fh:
+    with open(os.path.join(release, f"manifest-{d}.csv"), encoding="utf-8-sig") as fh:
         count = sum(1 for _ in fh) - 1
     with open(os.path.join(out, "SHA256SUMS"), "w", encoding="utf-8", newline="\n") as fh:
         for f in files:
@@ -113,7 +113,7 @@ def stage(release, out):
              "label": f[2], "label_es": f[3]} for p, f in found]}
         changes = os.path.join(out, f"changes-{rd}.csv.gz")
         if os.path.exists(changes):
-            with gzip.open(changes, "rt", encoding="utf-8") as fh:
+            with gzip.open(changes, "rt", encoding="utf-8-sig") as fh:
                 status = [row[1] for row in list(csv.reader(fh))[1:]]
             r.update(new=status.count("new"), changed=status.count("changed"),
                      deleted=csv_rows(os.path.join(out, f"deleted-{rd}.csv.gz")))

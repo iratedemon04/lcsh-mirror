@@ -109,7 +109,7 @@ class CensusTests(Base):
         with open(stamp, "w") as fh:
             fh.write("2026-11-04")
         self.dump(1010, dates={"sh85148273": "2026-10-20T00:00:00"})
-        with open(os.path.join(self.data, "history.csv"), encoding="utf-8") as fh:
+        with open(os.path.join(self.data, "history.csv"), encoding="utf-8-sig") as fh:
             rows = list(csv.reader(fh))
         self.assertEqual(rows[0], ["list_date", "headings", "net_change", "new_or_changed"])
         self.assertEqual(rows[1:], [["2026-10-14", "1003", "", "1003"],
@@ -235,10 +235,12 @@ class BuildTests(Base):
         self.assertEqual(sorted(got), ["sh 85076432", "sh 85148273", "sh2007005138"])
         with open(os.path.join(out, "lcsh-20261020.mrcxml"), "rb") as fh:
             self.assertEqual(len(pymarc.parse_xml_to_array(fh)), 3)
-        with open(os.path.join(out, "manifest-20261020.csv"), encoding="utf-8") as fh:
+        with open(os.path.join(out, "manifest-20261020.csv"), encoding="utf-8-sig") as fh:
             rows = list(csv.reader(fh))
         self.assertEqual(rows[0], ["lccn", "005", "heading"])
         self.assertTrue(all(r[1] and r[2] for r in rows[1:]))
+        with open(os.path.join(out, "manifest-20261020.csv"), "rb") as fh:
+            self.assertTrue(fh.read(3) == b"\xef\xbb\xbf")      # BOM, so Excel reads UTF-8
         with open(os.path.join(out, "SHA256SUMS-20261020"), encoding="utf-8") as fh:
             for line in fh.read().split("\n")[:-1]:
                 digest, name = line.split("  ")
@@ -252,7 +254,7 @@ class BuildTests(Base):
         self.c.execute("UPDATE records SET xml=? WHERE id='sh85076432'", (pymarc.record_to_xml(rec, namespace=True),))
         out = os.path.join(self.data, "release")
         self.assertTrue(harvest.build(self.c, out, date="20261020"))
-        with open(os.path.join(out, "manifest-20261020.csv"), encoding="utf-8") as fh:
+        with open(os.path.join(out, "manifest-20261020.csv"), encoding="utf-8-sig") as fh:
             self.assertIn(["", "", "Libel and slander"], list(csv.reader(fh)))
 
     def test_failed_build_leaves_no_files(self):
@@ -278,10 +280,10 @@ class BuildTests(Base):
         body = re.sub(rb'(tag="005">)[^<]*', rb"\g<1>20261105000000.0", body)
         self.c.execute("UPDATE records SET xml=? WHERE id='sh85148273'", (body,))      # -> changed
         harvest.build(self.c, out, date="20261108")
-        with open(os.path.join(out, "changes-20261108.csv"), encoding="utf-8") as fh:
+        with open(os.path.join(out, "changes-20261108.csv"), encoding="utf-8-sig") as fh:
             changes = [(r[0], r[1]) for r in list(csv.reader(fh))[1:]]
         self.assertEqual(changes, [("sh 85148273", "changed"), ("sh2007005138", "new")])
-        with open(os.path.join(out, "deleted-20261108.csv"), encoding="utf-8") as fh:
+        with open(os.path.join(out, "deleted-20261108.csv"), encoding="utf-8-sig") as fh:
             self.assertEqual(list(csv.reader(fh))[1:], [["sh 85076432", "Libel and slander"]])
         with open(os.path.join(out, "changes-20261108.mrc"), "rb") as fh:
             self.assertEqual(len(list(pymarc.MARCReader(fh, to_unicode=True, force_utf8=True))), 2)
@@ -299,7 +301,7 @@ class BuildTests(Base):
                 harvest.build(self.c, out, date="20261108")
             self.assertEqual(sorted(os.listdir(out)), before)                           # nothing written
             self.assertTrue(harvest.build(self.c, out, date="20261108", allow_deletions=True))
-        with open(os.path.join(out, "deleted-20261108.csv"), encoding="utf-8") as fh:
+        with open(os.path.join(out, "deleted-20261108.csv"), encoding="utf-8-sig") as fh:
             self.assertEqual(len(list(csv.reader(fh))), 3)
 
     def test_round_trip_is_faithful(self):
@@ -398,7 +400,7 @@ class FeedTests(Base):
         self.assertIn("WARNING: change feed not read (change feed page 1: HTTP 503", said.getvalue())
         self.assertEqual(self.fetch(Site()), 0)
         self.assertTrue(harvest.build(self.c, out, date="20261114"))
-        with open(os.path.join(out, "deleted-20261114.csv"), encoding="utf-8") as fh:
+        with open(os.path.join(out, "deleted-20261114.csv"), encoding="utf-8-sig") as fh:
             self.assertEqual(list(csv.reader(fh))[1:], [])
 
     def test_feed_switched_off_does_not_drop_headings_either(self):
@@ -457,7 +459,7 @@ class FeedTests(Base):
         self.assertEqual(self.fetch(Site({"sh85076432": (200, gone)})), 1)
         self.assertNotIn("sh85076432", self.stored())
         self.assertTrue(harvest.build(self.c, out, date="20261114"))
-        with open(os.path.join(out, "deleted-20261114.csv"), encoding="utf-8") as fh:
+        with open(os.path.join(out, "deleted-20261114.csv"), encoding="utf-8-sig") as fh:
             self.assertEqual([r[0].replace(" ", "") for r in csv.reader(fh)][1:], ["sh85076432"])
         self.dump(1000)                                      # and it is not fetched again next week
         self.assertEqual(self.fetch(Site()), 0)
