@@ -423,7 +423,9 @@ def previous_release(out, date):
 
 
 def write_csv(path, header, rows):
-    with open(path, "w", newline="", encoding="utf-8") as fh:
+    # utf-8-sig = UTF-8 with a BOM: without it Excel reads the file as Windows-1252 and shows
+    # LC's U+02BC apostrophe (Qurʼan) as "Ê¼". Python readers should open with utf-8-sig too.
+    with open(path, "w", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh)
         w.writerow(header)
         w.writerows(rows)
