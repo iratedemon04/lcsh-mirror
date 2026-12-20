@@ -24,6 +24,8 @@ VOCABS = {
         min_census=1000,                # a bulk file listing fewer is refused
         max_deleted=500,                # a release dropping more is not written
         item="heading",
+        cadence="rebuilt weekly",
+        releases="Weekly releases",
         unit={"en": "headings", "es": "encabezamientos"},
         keywords=["LCSH", "Library of Congress Subject Headings"],
     ),
@@ -40,6 +42,9 @@ VOCABS = {
         min_census=1000,                # 2,681 terms in December 2026
         max_deleted=100,
         item="term",
+        # few changes a year: the weekly run publishes only when something changed (lcsh-weekly.sh)
+        cadence="checked weekly, rebuilt when LC changes something",
+        releases="Releases",
         unit={"en": "terms", "es": "términos"},
         keywords=["LCGFT", "Library of Congress Genre/Form Terms", "genre/form terms"],
     ),

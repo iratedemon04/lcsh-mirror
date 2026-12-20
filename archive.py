@@ -39,7 +39,7 @@ def metadata(r):
         desc += (f", and the changes since the previous release ({r['new']} new, {r['changed']} changed, "
                  f"{r['deleted']} deleted)")
     desc += (f". Unofficial; not affiliated with or endorsed by the Library of Congress. "
-             f"Weekly releases: {PAGE} Code: https://github.com/iratedemon04/lcsh-mirror")
+             f"{V.releases}: {PAGE} Code: https://github.com/iratedemon04/lcsh-mirror")
     return {"title": f"{V.title} {d}: {V.long}",
             "mediatype": "data", "date": d, "creator": "Alonso Cossío Vázquez",
             "subject": V.keywords + ["MARC 21", "MARCXML",

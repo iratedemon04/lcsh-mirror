@@ -97,6 +97,7 @@ class LcgftTests(unittest.TestCase):
             readme = fh.read()
         self.assertIn("LCGFT MARC mirror: https://bibliotecaalonsocossio.com/lcgftmirror/", readme)
         self.assertIn("Every Library of Congress Genre/Form Term", readme)
+        self.assertIn("checked weekly, rebuilt when LC changes something.", readme)
         with open(os.path.join(out, "releases.atom"), encoding="utf-8") as fh:
             self.assertIn("<title>LCGFT release 2026-12-18", fh.read())
 
@@ -104,6 +105,7 @@ class LcgftTests(unittest.TestCase):
         meta = archive.metadata({"date": "20261218", "count": 1})
         self.assertEqual(meta["title"], "LCGFT MARC mirror 2026-12-18: Library of Congress Genre/Form Terms")
         self.assertEqual(meta["source"], "https://id.loc.gov/authorities/genreForms.html")
+        self.assertIn("Releases: https://bibliotecaalonsocossio.com/lcgftmirror/", meta["description"])
         self.assertTrue(archive.OUT.endswith(os.path.join("data-lcgft", "publish", "lcgft")))
 
 

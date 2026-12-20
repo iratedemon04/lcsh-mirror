@@ -7,7 +7,8 @@ builds it so anyone can make their own.
 **Download the latest release:** https://bibliotecaalonsocossio.com/lcshmirror/
 
 The same code also mirrors **LC Genre/Form Terms (LCGFT)**:
-https://bibliotecaalonsocossio.com/lcgftmirror/ (files `lcgft-YYYYMMDD.*`, see below).
+https://bibliotecaalonsocossio.com/lcgftmirror/ (files `lcgft-YYYYMMDD.*`, see below). LCGFT changes
+only a few times a year, so it is checked weekly but a new release is made only when LC changed something.
 
 **Unofficial.** Not affiliated with or endorsed by the Library of Congress or the US Government.
 

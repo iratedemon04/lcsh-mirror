@@ -215,8 +215,9 @@ def render(out, releases):
     # README.txt
     lines = [f"{V.title}: {SITE}{V.page}", "",
              f"{V.every} as a MARC authority record,",
-             "taken from id.loc.gov and rebuilt weekly. Unofficial; not affiliated with",
-             "or endorsed by the Library of Congress. Data: public domain (CC0).", "",
+             f"taken from id.loc.gov and {V.cadence}.",
+             "Unofficial; not affiliated with or endorsed by the Library of Congress.",
+             "Data: public domain (CC0).", "",
              f"Current release: {iso(cur['date'])}, {cur['count']:,} records"]
     if prev and "new" in cur:
         lines += [delta(cur, prev[0], "en")]
