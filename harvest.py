@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Mirror every Library of Congress Subject Heading (LCSH) from id.loc.gov and write
-a release: MARC (.mrc), MARCXML (.mrcxml), a manifest and checksums.
+Mirror every Library of Congress Subject Heading (LCSH), or with MIRROR=lcgft every
+Genre/Form Term (see vocab.py), from id.loc.gov and write a release: MARC (.mrc),
+MARCXML (.mrcxml), a manifest and checksums.
 
     python harvest.py            # census + fetch (resumable) + build
     python harvest.py census     # only refresh the list of headings
@@ -48,19 +49,22 @@ import urllib.request
 
 import pymarc
 
-DUMP = "https://id.loc.gov/download/authorities/subjects.madsrdf.jsonld.gz"
-RECORD = "https://id.loc.gov/authorities/subjects/{}.marcxml.xml"
-FEED = "https://id.loc.gov/authorities/subjects/feed/{}"
+from vocab import V
+
+DUMP_FILE = f"{V.scheme}.madsrdf.jsonld.gz"
+DUMP = f"https://id.loc.gov/download/authorities/{DUMP_FILE}"
+RECORD = f"https://id.loc.gov/authorities/{V.scheme}/{{}}.marcxml.xml"
+FEED = f"https://id.loc.gov/authorities/{V.scheme}/feed/{{}}"
 FEED_OVERLAP = 7     # days of the feed re-read before the bulk file's newest change
 FEED_PAGES = 100     # 100 headings a page; more than this means something is off
 DELAY = 3.1          # seconds between requests (robots.txt: Crawl-delay: 3)
 PAUSE = 300          # after a server hiccup
 RETRIES = 3
 TIMEOUT = 60
-MAX_DELETED = 500    # a release that would drop more headings than this is not written (see build)
+MAX_DELETED = V.max_deleted    # a release that would drop more headings than this is not written (see build)
 RECHECK = 6          # days before a heading LC answered 404 for is asked for again
-UA = "lcsh-mirror/1.0 (+https://bibliotecaalonsocossio.com/lcshmirror/)"
-ID = re.compile(r"/authorities/subjects/(sh\d+)$")
+UA = f"{V.key}-mirror/1.0 (+https://bibliotecaalonsocossio.com{V.page})"
+ID = re.compile(rf"/authorities/{V.scheme}/({V.prefix}\d+)$")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS census(id TEXT PRIMARY KEY, changed TEXT);
@@ -153,7 +157,7 @@ def get_url(url, opener=urllib.request.urlopen):
         return 0, repr(e).encode()
 
 
-ENTRY = re.compile(rb"<entry>.*?<id>info:lc/authorities/subjects/([^<]+)</id>.*?<updated>(\d{4}-\d\d-\d\d)", re.S)
+ENTRY = re.compile(rb"<entry>.*?<id>info:lc/authorities/" + V.scheme.encode() + rb"/([^<]+)</id>.*?<updated>(\d{4}-\d\d-\d\d)", re.S)
 
 
 def read_feed(since, getter=get_url, sleep=time.sleep):
@@ -183,7 +187,7 @@ def read_feed(since, getter=get_url, sleep=time.sleep):
             raise Stop(f"change feed page {page} has no entries" +
                        ("; LC may have changed its format" if page == 1 else f" before reaching {since}"))
         for id_, date in entries:
-            if re.fullmatch(r"sh\d+", id_) and date >= since and date > found.get(id_, ""):
+            if re.fullmatch(rf"{V.prefix}\d+", id_) and date >= since and date > found.get(id_, ""):
                 found[id_] = date
         if min(d for _, d in entries) < since:
             return sorted(found.items())
@@ -198,11 +202,11 @@ def census(c, data, fetch_dump=download, feed=None):
     directory switches it off, the run goes on with the bulk file and prints a WARNING line.
     Headings we already hold that only the feed knew about are kept either way, until the bulk
     file is newer than they are: from then on the bulk file decides whether they exist."""
-    path = os.path.join(data, "subjects.madsrdf.jsonld.gz")
+    path = os.path.join(data, DUMP_FILE)
     if not os.path.exists(path) or time.time() - os.path.getmtime(path) > 5 * 86400:   # a late run one week must not make the next one skip it
         fetch_dump(DUMP, path)
     rows = list(read_dump(path))
-    if len(rows) < 1000:
+    if len(rows) < V.min_census:
         raise Stop(f"bulk file lists only {len(rows)} headings; refusing to use it")
     newest = max(d for _, d in rows)[:10]
     kept, newer, warning = [], [], None
@@ -412,14 +416,14 @@ def heading(rec):
 
 def previous_release(out, date):
     """lccn -> (sha1 of the MARC record, heading) for the newest release before `date`, or None."""
-    older = sorted(f for f in os.listdir(out) if (m := re.fullmatch(r"lcsh-(\d{8})\.mrc", f)) and m.group(1) < date)
+    older = sorted(f for f in os.listdir(out) if (m := re.fullmatch(rf"{V.key}-(\d{{8}})\.mrc", f)) and m.group(1) < date)
     if not older:
         return None, None
     prev = {}
     with open(os.path.join(out, older[-1]), "rb") as fh:
         for rec in pymarc.MARCReader(fh, to_unicode=True, force_utf8=True):
             prev[lccn(rec)] = (hashlib.sha1(rec.as_marc()).hexdigest(), heading(rec))
-    return older[-1][5:13], prev
+    return older[-1][len(V.key) + 1:len(V.key) + 9], prev
 
 
 def write_csv(path, header, rows):
@@ -443,9 +447,9 @@ def build(c, out, date=None, allow_deletions=False):
         return False
     date = date or dt.date.today().strftime("%Y%m%d")
     os.makedirs(out, exist_ok=True)
-    base = os.path.join(out, f"lcsh-{date}")
+    base = os.path.join(out, f"{V.key}-{date}")
     prev_date, prev = previous_release(out, date)
-    names = [f"lcsh-{date}.mrc", f"lcsh-{date}.mrcxml", f"manifest-{date}.csv"]
+    names = [f"{V.key}-{date}.mrc", f"{V.key}-{date}.mrcxml", f"manifest-{date}.csv"]
     if prev is not None:
         names += [f"changes-{date}.mrc", f"changes-{date}.mrcxml", f"changes-{date}.csv", f"deleted-{date}.csv"]
     # Everything is written as .part and renamed once complete, so a failed build leaves
@@ -454,8 +458,8 @@ def build(c, out, date=None, allow_deletions=False):
     rows, changes, seen = [], [], set()
     try:
         with contextlib.ExitStack() as stack:
-            mrc = stack.enter_context(open(tmp[f"lcsh-{date}.mrc"], "wb"))
-            xw = pymarc.XMLWriter(stack.enter_context(open(tmp[f"lcsh-{date}.mrcxml"], "wb")))
+            mrc = stack.enter_context(open(tmp[f"{V.key}-{date}.mrc"], "wb"))
+            xw = pymarc.XMLWriter(stack.enter_context(open(tmp[f"{V.key}-{date}.mrcxml"], "wb")))
             if prev is not None:
                 cmrc = stack.enter_context(open(tmp[f"changes-{date}.mrc"], "wb"))
                 cxw = pymarc.XMLWriter(stack.enter_context(open(tmp[f"changes-{date}.mrcxml"], "wb")))
@@ -504,14 +508,14 @@ def build(c, out, date=None, allow_deletions=False):
         new = sum(1 for x in changes if x[1] == "new")
         print(f"since {prev_date}: {new} new, {len(changes) - new} changed, {len(deleted)} deleted")
     gone = c.execute("SELECT count(*) FROM gone JOIN census USING(id) WHERE reason != ?", (DELETED,)).fetchone()[0]
-    print(f"{len(rows)} LCSH records written to {base}.*  ({gone} listed by LC but not served as MARC)")
+    print(f"{len(rows)} {V.name} records written to {base}.*  ({gone} listed by LC but not served as MARC)")
     return True
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("step", nargs="?", choices=["census", "fetch", "build", "all"], default="all")
-    ap.add_argument("--data", default="data", help="working folder (default: ./data)")
+    ap.add_argument("--data", default=V.data, help=f"working folder (default: ./{V.data})")
     a = ap.parse_args()
     c = connect(a.data)
     try:

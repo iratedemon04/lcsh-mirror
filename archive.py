@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Copy every published release to the Internet Archive, one item per release
-(lcsh-mirror-YYYYMMDD), so the history outlives the download server.
+(lcsh-mirror-YYYYMMDD, or lcgft-mirror-YYYYMMDD with MIRROR=lcgft), so the
+history outlives the download server.
 
     python archive.py            # upload releases that aren't on archive.org yet
     python archive.py --dry-run  # only say what would be uploaded
@@ -17,32 +18,34 @@ import os
 import sys
 import time
 
+from vocab import V
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "data", "publish", "lcsh")
-DONE = os.path.join(HERE, "data", "archived.txt")
-PAGE = "https://bibliotecaalonsocossio.com/lcshmirror/"
+OUT = os.path.join(HERE, V.data, "publish", V.key)
+DONE = os.path.join(HERE, V.data, "archived.txt")
+PAGE = f"https://bibliotecaalonsocossio.com{V.page}"
 
 
 def identifier(date):
-    return f"lcsh-mirror-{date}"
+    return f"{V.key}-mirror-{date}"
 
 
 def metadata(r):
     d = f"{r['date'][:4]}-{r['date'][4:6]}-{r['date'][6:]}"
-    desc = (f"Every Library of Congress Subject Heading (LCSH) as a MARC 21 authority record, "
+    desc = (f"{V.every} ({V.name}) as a MARC 21 authority record, "
             f"{r['count']:,} records, taken from id.loc.gov on {d}. MARC 21 and MARCXML, a CSV list "
-            f"(LCCN, 005, heading)")
+            f"(LCCN, 005, {V.item})")
     if "new" in r:
         desc += (f", and the changes since the previous release ({r['new']} new, {r['changed']} changed, "
                  f"{r['deleted']} deleted)")
     desc += (f". Unofficial; not affiliated with or endorsed by the Library of Congress. "
              f"Weekly releases: {PAGE} Code: https://github.com/iratedemon04/lcsh-mirror")
-    return {"title": f"LCSH MARC mirror {d}: Library of Congress Subject Headings",
+    return {"title": f"{V.title} {d}: {V.long}",
             "mediatype": "data", "date": d, "creator": "Alonso Cossío Vázquez",
-            "subject": ["LCSH", "Library of Congress Subject Headings", "MARC 21", "MARCXML",
+            "subject": V.keywords + ["MARC 21", "MARCXML",
                         "authority records", "cataloging", "library metadata"],
             "description": desc, "licenseurl": "https://creativecommons.org/publicdomain/zero/1.0/",
-            "source": "https://id.loc.gov/authorities/subjects.html", "language": "eng"}
+            "source": f"https://id.loc.gov/authorities/{V.scheme}.html", "language": "eng"}
 
 
 def archived():

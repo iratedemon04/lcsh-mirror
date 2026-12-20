@@ -4,6 +4,7 @@ Prepare a release for download and, optionally, upload it.
 
     python publish.py                        # stage only, into data/publish/lcsh/
     python publish.py user@host:/path/lcsh/  # stage, then rsync there
+    MIRROR=lcgft python publish.py ...       # the same for LCGFT (data-lcgft/publish/lcgft/)
 
 Staging gzips the newest release in data/release/, writes latest.json and the
 static HTML pieces of the download page, keeps fixed-name lcsh-latest.* copies for
@@ -24,14 +25,16 @@ import subprocess
 import sys
 import time
 
+from vocab import V
+
 KEEP = 4              # uncompressed releases kept locally (the previous one is needed for change files)
 KEEP_PUBLISHED = 50   # releases kept on the download server
 SHOW_PREVIOUS = 3     # previous releases listed on the page (all of them are in the file listing)
 FEED = 20             # releases in the Atom feed
 # (source in data/release, fixed-name alias, label en, label es). The last four only exist
 # when there was an earlier release to compare with.
-FILES = [("lcsh-{d}.mrc", "lcsh-latest.mrc.gz", "MARC 21", "MARC 21"),
-         ("lcsh-{d}.mrcxml", "lcsh-latest.mrcxml.gz", "MARCXML", "MARCXML"),
+FILES = [(V.key + "-{d}.mrc", V.key + "-latest.mrc.gz", "MARC 21", "MARC 21"),
+         (V.key + "-{d}.mrcxml", V.key + "-latest.mrcxml.gz", "MARCXML", "MARCXML"),
          ("manifest-{d}.csv", "manifest-latest.csv.gz", "CSV", "CSV"),
          ("changes-{d}.mrc", "changes-latest.mrc.gz", "new or changed, MARC 21", "nuevos o modificados, MARC 21"),
          ("changes-{d}.mrcxml", "changes-latest.mrcxml.gz", "new or changed, MARCXML", "nuevos o modificados, MARCXML"),
@@ -53,7 +56,7 @@ def csv_rows(gz):
 
 
 def newest_release(release):
-    dates = sorted(m.group(1) for f in os.listdir(release) if (m := re.fullmatch(r"lcsh-(\d{8})\.mrc", f)))
+    dates = sorted(m.group(1) for f in os.listdir(release) if (m := re.fullmatch(rf"{V.key}-(\d{{8}})\.mrc", f)))
     if not dates:
         sys.exit(f"no release in {release}; run harvest.py first")
     return dates[-1]
@@ -95,7 +98,7 @@ def stage(release, out):
     # keep the newest KEEP_PUBLISHED releases online and KEEP uncompressed ones locally
     for folder, keep in ((out, KEEP_PUBLISHED), (release, KEEP)):
         old = sorted({m.group(1) for f in os.listdir(folder)
-                      if (m := re.match(r"(?:lcsh|manifest|changes|deleted|SHA256SUMS)-(\d{8})", f))})[:-keep]
+                      if (m := re.match(rf"(?:{V.key}|manifest|changes|deleted|SHA256SUMS)-(\d{{8}})", f))})[:-keep]
         for o in old:
             for f in glob.glob(os.path.join(folder, f"*-{o}*")):
                 os.remove(f)
@@ -103,7 +106,7 @@ def stage(release, out):
     # every release still staged, newest first: the page lists the older ones
     releases = []
     for rd in sorted({m.group(1) for f in os.listdir(out)
-                      if (m := re.fullmatch(r"lcsh-(\d{8})\.mrc\.gz", f))}, reverse=True):
+                      if (m := re.fullmatch(rf"{V.key}-(\d{{8}})\.mrc\.gz", f))}, reverse=True):
         found = [(os.path.join(out, f[0].format(d=rd) + ".gz"), f) for f in FILES]
         found = [(p, f) for p, f in found if os.path.exists(p)]
         if len(found) < 3:
@@ -129,11 +132,11 @@ def stage(release, out):
 
 # ---------------------------------------------------------------- static pages
 # Plain HTML, no scripts: the download page pulls the snippets in with Server Side
-# Includes, and lcsh/ gets an "Index of" listing, a README.txt and an Atom feed.
+# Includes, and lcsh/ (lcgft/) gets an "Index of" listing, a README.txt and an Atom feed.
 
 SITE = "https://bibliotecaalonsocossio.com"
-URL = "/lcshmirror/lcsh/"
-ARCHIVE = "https://archive.org/search?query=identifier%3Alcsh-mirror-%2A"
+URL = f"{V.page}{V.key}/"
+ARCHIVE = f"https://archive.org/search?query=identifier%3A{V.key}-mirror-%2A"
 WORD = {"en": "records", "es": "registros"}
 DELTA = {"en": "Since {prev}: {new:,} new, {changed:,} changed, {deleted:,} deleted.",
          "es": "Desde {prev}: {new:,} nuevos, {changed:,} modificados, {deleted:,} eliminados."}
@@ -165,10 +168,10 @@ def write(path, text):
 
 
 STATS = {
-    "en": "{count} headings. Since {since}: {net} net ({netd}/day), {changed} new or changed ({chd}/day).",
-    "es": "{count} encabezamientos. Desde {since}: {net} netos ({netd}/día), {changed} nuevos o modificados ({chd}/día).",
-    "en0": "{count} headings.",
-    "es0": "{count} encabezamientos.",
+    "en": "{count} " + V.unit["en"] + ". Since {since}: {net} net ({netd}/day), {changed} new or changed ({chd}/day).",
+    "es": "{count} " + V.unit["es"] + ". Desde {since}: {net} netos ({netd}/día), {changed} nuevos o modificados ({chd}/día).",
+    "en0": "{count} " + V.unit["en"] + ".",
+    "es0": "{count} " + V.unit["es"] + ".",
 }
 
 
@@ -210,8 +213,8 @@ def render(out, releases):
                  if len(prev) > SHOW_PREVIOUS else "") or "<p>&ndash;</p>\n")
 
     # README.txt
-    lines = [f"LCSH MARC mirror: {SITE}/lcshmirror/", "",
-             "Every Library of Congress Subject Heading as a MARC authority record,",
+    lines = [f"{V.title}: {SITE}{V.page}", "",
+             f"{V.every} as a MARC authority record,",
              "taken from id.loc.gov and rebuilt weekly. Unofficial; not affiliated with",
              "or endorsed by the Library of Congress. Data: public domain (CC0).", "",
              f"Current release: {iso(cur['date'])}, {cur['count']:,} records"]
@@ -219,7 +222,7 @@ def render(out, releases):
         lines += [delta(cur, prev[0], "en")]
     lines += [""] + [f"  {f['name']:<30} {human(f['size']):>7}  {f['label']}" for f in cur["files"]]
     lines += ["", "*-latest.* always point to the current release. changes-* hold only the records",
-              "new or changed since the previous release; deleted-* lists headings removed since then.", "",
+              f"new or changed since the previous release; deleted-* lists {V.unit['en']} removed since then.", "",
               "Verify:   sha256sum -c SHA256SUMS", "Read:     MarcEdit > MarcBreaker (.mrc -> .mrk)",
               "Feed:     releases.atom", "Archive:  " + ARCHIVE, "Code:     https://github.com/iratedemon04/lcsh-mirror", ""]
     write(os.path.join(out, "README.txt"), "\n".join(lines))
@@ -227,17 +230,17 @@ def render(out, releases):
     # Atom feed, one entry per release still on the server
     now = f"{iso(cur['date'])}T00:00:00Z"
     entries = "".join(
-        f"  <entry>\n    <title>LCSH release {iso(r['date'])}: {r['count']:,} records"
+        f"  <entry>\n    <title>{V.name} release {iso(r['date'])}: {r['count']:,} records"
         f"{(' (' + str(r['new']) + ' new, ' + str(r['changed']) + ' changed, ' + str(r['deleted']) + ' deleted)') if 'new' in r else ''}</title>\n"
-        f"    <id>tag:bibliotecaalonsocossio.com,2026:lcsh-{r['date']}</id>\n"
+        f"    <id>tag:bibliotecaalonsocossio.com,2026:{V.key}-{r['date']}</id>\n"
         f"    <updated>{iso(r['date'])}T00:00:00Z</updated>\n"
-        f'    <link href="{SITE}/lcshmirror/"/>\n'
+        f'    <link href="{SITE}{V.page}"/>\n'
         f"    <content type=\"text\">{' '.join(SITE + URL + f['name'] for f in r['files'])}</content>\n  </entry>\n"
         for r in releases[:FEED])
     write(os.path.join(out, "releases.atom"),
           '<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n'
-          f"  <title>LCSH MARC mirror releases</title>\n  <id>{SITE}/lcshmirror/</id>\n  <updated>{now}</updated>\n"
-          f'  <link href="{SITE}/lcshmirror/"/>\n  <link rel="self" href="{SITE}{URL}releases.atom"/>\n'
+          f"  <title>{V.title} releases</title>\n  <id>{SITE}{V.page}</id>\n  <updated>{now}</updated>\n"
+          f'  <link href="{SITE}{V.page}"/>\n  <link rel="self" href="{SITE}{URL}releases.atom"/>\n'
           f"  <author><name>Alonso Cossío Vázquez</name></author>\n{entries}</feed>\n")
 
     # "Index of" listing, like a classic server directory listing
@@ -251,7 +254,7 @@ def render(out, releases):
           f"<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>Index of {URL}</title></head>\n"
           f"<body>\n<h1>Index of {URL}</h1><hr><pre><a href=\"../\">../</a>\n{listing}</pre><hr>\n"
           f'<p>Read <a href="README.txt">README.txt</a> first. '
-          f'<a href="/lcshmirror/">LCSH MARC mirror</a></p>\n</body></html>\n')
+          f'<a href="{V.page}">{V.title}</a></p>\n</body></html>\n')
 
 
 def upload(out, dest):
@@ -265,7 +268,7 @@ def upload(out, dest):
 
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
-    out = os.path.join(here, "data", "publish", "lcsh")
-    stage(os.path.join(here, "data", "release"), out)
+    out = os.path.join(here, V.data, "publish", V.key)
+    stage(os.path.join(here, V.data, "release"), out)
     if len(sys.argv) > 1:
         upload(out, sys.argv[1])
