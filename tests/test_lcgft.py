@@ -109,6 +109,15 @@ class LcgftTests(unittest.TestCase):
         self.assertTrue(archive.OUT.endswith(os.path.join("data-lcgft", "publish", "lcgft")))
 
 
+class SettingTests(unittest.TestCase):
+    def test_tolerates_the_space_windows_cmd_leaves(self):
+        try:
+            switch("LCGFT ")              # set MIRROR=LCGFT && python harvest.py
+            self.assertEqual(vocab.V.key, "lcgft")
+        finally:
+            switch(None)
+
+
 class DefaultIsLcshTests(unittest.TestCase):
     def test_without_mirror_set_everything_is_lcsh(self):
         self.assertNotIn("MIRROR", os.environ)

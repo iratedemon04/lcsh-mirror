@@ -58,9 +58,19 @@ Internet Archive items `lcgft-mirror-YYYYMMDD`. About 2,700 terms, so the first 
 takes a couple of hours.
 
 ```
-MIRROR=lcgft python harvest.py
-MIRROR=lcgft python publish.py [user@host:/path/]
+MIRROR=lcgft python harvest.py                      # Linux / macOS
+$env:MIRROR = "lcgft"; python harvest.py            # Windows PowerShell
+set MIRROR=lcgft && python harvest.py               # Windows cmd
+MIRROR=lcgft python publish.py [user@host:/path/]   # optional, as above
 ```
+
+The same advice applies: if you only need the data, the
+[releases on the Internet Archive](https://archive.org/search?query=identifier%3Alcgft-mirror-*)
+save LC about 2,700 requests each. `load.py` and `tui.py` are LCSH only. Each run of
+`harvest.py` writes a release; the public mirror goes one step further and keeps a new
+release only when it differs from the last one (LCGFT changes a few times a year), but
+that check lives in its weekly cron script, not here: compare `changes-*.csv` and
+`deleted-*.csv` yourself if you want the same.
 
 `harvest.py` reads LC's weekly bulk file to learn which headings exist and when each
 last changed, adds anything newer from LC's change feed

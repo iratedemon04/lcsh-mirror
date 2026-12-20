@@ -50,7 +50,7 @@ VOCABS = {
     ),
 }
 
-name = os.environ.get("MIRROR", "lcsh")
+name = os.environ.get("MIRROR", "lcsh").strip().lower() or "lcsh"   # cmd's "set MIRROR=lcgft && ..." keeps the space
 if name not in VOCABS:
     raise SystemExit(f"MIRROR={name!r}: expected one of {', '.join(VOCABS)}")
 V = VOCABS[name]
