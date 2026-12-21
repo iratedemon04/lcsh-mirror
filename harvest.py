@@ -487,7 +487,8 @@ def build(c, out, date=None, allow_deletions=False):
             deleted = sorted((k, v[1]) for k, v in prev.items() if k not in seen)
             if len(deleted) > MAX_DELETED and not allow_deletions:
                 raise Stop(f"{len(deleted)} headings would be deleted since {prev_date} (limit {MAX_DELETED}); "
-                           "no release written. If LC really removed them: touch data/allow-deletions and run again")
+                           "no release written. If LC really removed them, create an empty file named "
+                           f"{os.path.join(os.path.dirname(out), 'allow-deletions')} and run again")
             write_csv(tmp[f"changes-{date}.csv"], ["lccn", "status", "005", "heading"], changes)
             write_csv(tmp[f"deleted-{date}.csv"], ["lccn", "heading"], deleted)
         with open(tmp[f"SHA256SUMS-{date}"], "w", encoding="utf-8") as fh:
