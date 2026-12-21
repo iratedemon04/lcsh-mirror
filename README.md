@@ -1,20 +1,24 @@
-# LCSH MARC mirror
+# LCSH and LCGFT MARC mirrors
 
-A full, current copy of **Library of Congress Subject Headings** as MARC authority
-records, rebuilt weekly from LC's own id.loc.gov service, plus the small script that
-builds it so anyone can make their own.
+Full, current copies of two Library of Congress vocabularies as MARC authority records,
+taken from LC's own id.loc.gov service, plus the small script that builds them so anyone
+can make their own.
 
-**Download the latest release:** https://bibliotecaalonsocossio.com/lcshmirror/
+| vocabulary | download the latest release | new releases |
+|---|---|---|
+| Library of Congress Subject Headings (LCSH) | https://bibliotecaalonsocossio.com/lcshmirror/ | every week |
+| LC Genre/Form Terms (LCGFT) | https://bibliotecaalonsocossio.com/lcgftmirror/ | checked every week, released when LC changed something (a few times a year) |
 
-The same code also mirrors **LC Genre/Form Terms (LCGFT)**:
-https://bibliotecaalonsocossio.com/lcgftmirror/ (files `lcgft-YYYYMMDD.*`, see below). LCGFT changes
-only a few times a year, so it is checked weekly but a new release is made only when LC changed something.
+**One codebase for both.** This repository builds both mirrors with the same code; one
+setting picks the vocabulary. With nothing set it builds LCSH; with `MIRROR=lcgft` it
+builds the genre/form terms ([how](#mirroring-lcgft)). It is called `lcsh-mirror`
+because LCSH came first.
 
 **Unofficial.** Not affiliated with or endorsed by the Library of Congress or the US Government.
 
 ## What you get
 
-Each release (`lcsh-YYYYMMDD.*`):
+Each release (`lcsh-YYYYMMDD.*`; LCGFT releases have the same files, named `lcgft-YYYYMMDD.*`):
 
 | file | contents |
 |---|---|
@@ -32,8 +36,8 @@ Open them with MarcEdit (MarcBreaker) or any MARC tool.
 Scope: every current heading in LC's LCSH bulk file (`subjects.madsrdf.jsonld.gz`),
 plus the headings LC's change feed lists as newer. The bulk file can be weeks behind
 id.loc.gov; the feed closes that gap.
-Genre/Form Terms are a separate vocabulary with their own mirror (below); children's
-headings are not included.
+Genre/Form Terms are a separate vocabulary with their own mirror
+([below](#mirroring-lcgft)); children's headings are not included.
 
 ## Build it yourself
 
@@ -50,27 +54,6 @@ python load.py data/release/lcsh-YYYYMMDD.mrc   # optional: searchable SQLite (a
 python tui.py libel             # optional: terminal browser (Linux/macOS)
 python publish.py [user@host:/path/]   # optional: gzip + latest.json, then rsync
 ```
-
-For LC Genre/Form Terms set `MIRROR=lcgft` (see `vocab.py`). Everything then works
-the same way from `genreForms.madsrdf.jsonld.gz` and `id.loc.gov/authorities/genreForms/`,
-in its own working folder `data-lcgft/`, with files named `lcgft-YYYYMMDD.*` and
-Internet Archive items `lcgft-mirror-YYYYMMDD`. About 2,700 terms, so the first run
-takes a couple of hours.
-
-```
-MIRROR=lcgft python harvest.py                      # Linux / macOS
-$env:MIRROR = "lcgft"; python harvest.py            # Windows PowerShell
-set MIRROR=lcgft && python harvest.py               # Windows cmd
-MIRROR=lcgft python publish.py [user@host:/path/]   # optional, as above
-```
-
-The same advice applies: if you only need the data, the
-[releases on the Internet Archive](https://archive.org/search?query=identifier%3Alcgft-mirror-*)
-save LC about 2,700 requests each. `load.py` and `tui.py` are LCSH only. Each run of
-`harvest.py` writes a release; the public mirror goes one step further and keeps a new
-release only when it differs from the last one (LCGFT changes a few times a year), but
-that check lives in its weekly cron script, not here: compare `changes-*.csv` and
-`deleted-*.csv` yourself if you want the same.
 
 `harvest.py` reads LC's weekly bulk file to learn which headings exist and when each
 last changed, adds anything newer from LC's change feed
@@ -89,6 +72,32 @@ week, so that many means a bad bulk file); `touch data/allow-deletions` lets one
 
 Progress is written to `data/dash/` (`status.json` + a small `index.html`) for a
 dashboard. The build only runs when every heading is fetched.
+
+## Mirroring LCGFT
+
+The LCGFT mirror at https://bibliotecaalonsocossio.com/lcgftmirror/ is built by this same
+code. To build it yourself, follow [Build it yourself](#build-it-yourself) above, but first set
+the environment variable `MIRROR` to `lcgft` (see `vocab.py`). Everything then works
+the same way from `genreForms.madsrdf.jsonld.gz` and `id.loc.gov/authorities/genreForms/`,
+in its own working folder `data-lcgft/`, with files named `lcgft-YYYYMMDD.*` and
+Internet Archive items `lcgft-mirror-YYYYMMDD`. About 2,700 terms, so the first run
+takes a couple of hours. A release that would drop more than 100 terms at once is not
+written (500 for LCSH).
+
+```
+MIRROR=lcgft python harvest.py                      # Linux / macOS
+$env:MIRROR = "lcgft"; python harvest.py            # Windows PowerShell
+set MIRROR=lcgft && python harvest.py               # Windows cmd
+MIRROR=lcgft python publish.py [user@host:/path/]   # optional, as above
+```
+
+The same advice applies: if you only need the data, the
+[releases on the Internet Archive](https://archive.org/search?query=identifier%3Alcgft-mirror-*)
+save LC about 2,700 requests each. `load.py` and `tui.py` are LCSH only. Each run of
+`harvest.py` writes a release; the public mirror goes one step further and keeps a new
+release only when it differs from the last one (LCGFT changes a few times a year), but
+that check lives in its weekly cron script, not here: compare `changes-*.csv` and
+`deleted-*.csv` yourself if you want the same.
 
 ## Say hello
 
