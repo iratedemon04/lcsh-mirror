@@ -138,8 +138,8 @@ SITE = "https://bibliotecaalonsocossio.com"
 URL = f"{V.page}{V.key}/"
 ARCHIVE = f"https://archive.org/search?query=identifier%3A{V.key}-mirror-%2A"
 WORD = {"en": "records", "es": "registros"}
-DELTA = {"en": "Since {prev}: {new:,} new, {changed:,} changed, {deleted:,} deleted.",
-         "es": "Desde {prev}: {new:,} nuevos, {changed:,} modificados, {deleted:,} eliminados."}
+DELTA = {"en": "Since the {prev} release: {new:,} new, {changed:,} changed, {deleted:,} deleted.",
+         "es": "Desde la versión del {prev}: {new:,} nuevos, {changed:,} modificados, {deleted:,} eliminados."}
 POINTERS = ["current.en.html", "current.es.html", "previous.en.html", "previous.es.html", "stats.en.html", "stats.es.html",
             "index.html", "README.txt", "releases.atom", "releases.json", "latest.json", "SHA256SUMS"]
 
@@ -168,8 +168,10 @@ def write(path, text):
 
 
 STATS = {
-    "en": "{count} " + V.unit["en"] + ". Since {since}: {net} net ({netd}/day), {changed} new or changed ({chd}/day).",
-    "es": "{count} " + V.unit["es"] + ". Desde {since}: {net} netos ({netd}/día), {changed} nuevos o modificados ({chd}/día).",
+    "en": "{count} " + V.unit["en"] + ". Since {since}, when this mirror started counting: {net} net ({netd} a day), "
+          "{changed} new or changed ({chd} a day).",
+    "es": "{count} " + V.unit["es"] + ". Desde el {since}, cuando esta copia empezó a contar: {net} netos ({netd} al día), "
+          "{changed} nuevos o modificados ({chd} al día).",
     "en0": "{count} " + V.unit["en"] + ".",
     "es0": "{count} " + V.unit["es"] + ".",
 }
@@ -202,7 +204,7 @@ def render(out, releases):
               f'<p>{iso(cur["date"])}, {n}.{" " + d if d else ""}</p>\n<table class="files">\n{rows(cur, lang)}</table>\n'
               f'<p class="small"><a href="{URL}SHA256SUMS">SHA256SUMS</a> &middot; '
               f'<a href="{URL}">{"all files" if lang == "en" else "todos los archivos"}</a> &middot; '
-              f'<a href="{URL}releases.atom">Atom</a> &middot; '
+              f'<a href="{URL}releases.atom">{"Atom feed of new releases" if lang == "en" else "feed Atom de versiones nuevas"}</a> &middot; '
               f'<a href="{ARCHIVE}">{"all releases on the Internet Archive" if lang == "en" else "todas las versiones en el Internet Archive"}</a></p>\n')
         write(os.path.join(out, f"previous.{lang}.html"),
               "".join(f'<h3>{iso(r["date"])}, {r["count"]:,} {WORD[lang]}</h3>\n'

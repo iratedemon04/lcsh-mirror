@@ -59,7 +59,7 @@ class PublishTests(unittest.TestCase):
         self.assertIn("/lcshmirror/lcsh/lcsh-20261031.mrc.gz", read("current.en.html"))
         self.assertIn("2026-10-24", read("previous.en.html"))
         self.assertNotIn("lcsh-20261024", read("current.en.html"))
-        self.assertIn("Since 2026-10-24: 0 new, 0 changed, 0 deleted.", read("current.en.html"))
+        self.assertIn("Since the 2026-10-24 release: 0 new, 0 changed, 0 deleted.", read("current.en.html"))
         self.assertIn("changes-20261031.mrc.gz", read("current.en.html"))
         self.assertIn("eliminados, CSV", read("current.es.html"))
         self.assertIn("Current release: 2026-10-31, 3 records", read("README.txt"))
@@ -77,8 +77,9 @@ class PublishTests(unittest.TestCase):
         h = [["2026-10-14", "468211", "", "468211"], ["2026-11-04", "468360", "149", "206"],
              ["2026-11-11", "468400", "40", "70"]]
         self.assertEqual(publish.stats("en", 468400, h),
-                         "<p>468,400 headings. Since 2026-10-14: +189 net (6.8/day), 276 new or changed (9.9/day).</p>\n")
-        self.assertIn("276 nuevos o modificados (9.9/día)", publish.stats("es", 468400, h))
+                         "<p>468,400 headings. Since 2026-10-14, when this mirror started counting: +189 net (6.8 a day), "
+                         "276 new or changed (9.9 a day).</p>\n")
+        self.assertIn("276 nuevos o modificados (9.9 al día)", publish.stats("es", 468400, h))
 
     def test_keeps_only_the_newest_releases(self):
         dates = ["20261003", "20261010", "20261017", "20261024", "20261031"]
